@@ -1,6 +1,15 @@
 import { createFileRoute, notFound, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import { socialMeta, canonical, OG_RESEARCH, ORG_ID, SITE_URL, jsonLd } from "@/lib/seo";
+import {
+  socialMeta,
+  canonical,
+  OG_RESEARCH,
+  ORG_ID,
+  SITE_URL,
+  jsonLd,
+  publicationTitle,
+  snippet,
+} from "@/lib/seo";
 import { getPublicationBySlug, type PublicationRow } from "@/lib/publications.functions";
 import { SERIES_LABEL, formatLabel } from "@/lib/publication-series";
 import { outageHeaders } from "@/lib/outage";
@@ -37,14 +46,14 @@ export const Route = createFileRoute("/research_/$slug")({
       return { meta: [{ title: "Research | Purdue SMIF" }] };
     }
     const series = SERIES_LABEL[pub.category];
-    const title = `${pub.title} | Purdue SMIF`;
+    const title = publicationTitle(pub.title);
     const description =
       pub.description?.trim() ||
       `${series} from the Purdue Student Managed Investment Fund, published ${longDate(pub.created_at)}.`;
     return {
       meta: [
         { title },
-        { name: "description", content: description.slice(0, 155) },
+        { name: "description", content: snippet(description) },
         ...socialMeta({ title, description, url, type: "article", image: OG_RESEARCH }),
       ],
       links: [{ rel: "canonical", href: url }],

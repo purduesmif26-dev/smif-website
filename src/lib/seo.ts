@@ -249,6 +249,30 @@ export function memberDescription(m: { name: string; role: string; year: string 
   return candidates.find((c) => c.length <= MAX_DESCRIPTION) ?? candidates[candidates.length - 1];
 }
 
+// ── Publication pages ──────────────────────────────────────────────────────
+
+/** `Title | Purdue SMIF`, dropping the suffix when it would be cut off in results. */
+export function publicationTitle(title: string): string {
+  const full = `${title} | Purdue SMIF`;
+  return full.length <= MAX_TITLE ? full : title;
+}
+
+/**
+ * Trim text to what a search result shows. Ends on a whole sentence when one
+ * fills most of the space, otherwise on a whole word with an ellipsis; a plain
+ * slice left snippets ending mid-word.
+ */
+export function snippet(text: string, max: number = MAX_DESCRIPTION): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max);
+  const sentence = Math.max(head.lastIndexOf(". "), head.endsWith(".") ? max - 1 : -1);
+  if (sentence >= max * 0.6) return head.slice(0, sentence + 1);
+  const cut = t.slice(0, max - 1);
+  const space = t[max - 1] === " " ? cut.length : cut.lastIndexOf(" ");
+  return `${cut.slice(0, space > 0 ? space : cut.length).replace(/[\s,;:.]+$/, "")}…`;
+}
+
 // ── Datasets ───────────────────────────────────────────────────────────────
 
 /**
