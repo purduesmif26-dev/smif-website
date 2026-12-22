@@ -296,3 +296,12 @@ export function computeWindowStats(
     bridge_months: series.filter((p) => p.is_transition).map((p) => p.month),
   };
 }
+
+/**
+ * The annual rows fit to publish: all of them when every year is audited, none
+ * otherwise. Partial sets are withheld too, because the chart compounds growth
+ * across consecutive years and a dropped year would silently change it.
+ */
+export function auditedYears<T extends { is_audited: boolean }>(rows: T[] | null | undefined): T[] {
+  return rows && rows.every((r) => r.is_audited) ? rows : [];
+}

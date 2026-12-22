@@ -1,5 +1,5 @@
 -- Move the cron hook secret out of cron.job and into Supabase Vault.
--- Project mxjrtmratusuxhpxtwmg. RUN MANUALLY in the Supabase SQL Editor. Nothing
+-- Project jtbqmipikzrjnlxxgpjj. RUN MANUALLY in the Supabase SQL Editor. Nothing
 -- in the app or CI runs this file.
 --
 -- Why: all three jobs (refresh-quotes, refresh-etf-weights, compute-risk) carry

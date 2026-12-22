@@ -36,7 +36,7 @@ const HOME_DESCRIPTION =
 
 export const Route = createFileRoute("/")({
   // The three newest publications, rendered server-side so the home page links
-  // straight into fresh research (getPublications degrades to [] on failure).
+  // straight into fresh research (getPublications returns null on failure).
   // Fund stats are fetched here too, so the server-rendered HTML carries the live
   // AUM instead of the fallback (crawlers and no-JS readers used to see "$600K"
   // while the page animated to the real figure). getFundStats returns null on
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/")({
       getPublications(),
       getFundStats().catch(() => null),
     ]);
-    return { latest: publications.slice(0, 3), stats };
+    return { latest: (publications ?? []).slice(0, 3), stats };
   },
   component: Index,
   head: () => ({

@@ -1,4 +1,4 @@
--- Daily portfolio risk job cron (project mxjrtmratusuxhpxtwmg).
+-- Daily portfolio risk job cron (project jtbqmipikzrjnlxxgpjj).
 -- Run in the Supabase SQL Editor AFTER the branch is deployed and
 -- REFRESH_HOOK_SECRET is set in Vercel. Keeps public.portfolio_risk_metrics
 -- fresh (Volatility, Sharpe, 1-day Historical VaR, Gross/Net Exposure) for the

@@ -93,14 +93,15 @@ export const Route = createFileRoute("/sitemap.xml")({
         }
 
         // One page per publication, dated by its publication date.
-        for (const { slug, lastmod } of publications) {
+        for (const { slug, lastmod } of publications ?? []) {
           entries.push({ path: `/research/${slug}`, lastmod });
         }
 
         return new Response(buildSitemapXml(entries), {
           headers: {
             "Content-Type": "application/xml",
-            "Cache-Control": "public, max-age=3600",
+            // Without the publication URLs the list is incomplete: don't cache it.
+            "Cache-Control": publications ? "public, max-age=3600" : "no-store",
           },
         });
       },

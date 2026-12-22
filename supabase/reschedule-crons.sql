@@ -1,5 +1,5 @@
 -- Move the three nightly jobs to the morning after each session.
--- Run once in the Supabase SQL Editor (project mxjrtmratusuxhpxtwmg).
+-- Run once in the Supabase SQL Editor (project jtbqmipikzrjnlxxgpjj).
 --
 -- Why: Polygon has a session's grouped bar out by the next morning, but not on the night
 -- of the close. The jobs fired at 01:00-01:30 UTC (8-9 PM ET), so they always got

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   rebaseSeries,
+  auditedYears,
   computeAnalytics,
   computeWindowStats,
   WINDOW_MONTHS,
@@ -242,5 +243,17 @@ describe("month helpers", () => {
       ["2024-12-01", "2025-02-01"],
       ["2025-04-01", "2025-04-01"],
     ]);
+  });
+});
+
+describe("auditedYears", () => {
+  const audited = { year: 2023, is_audited: true };
+  const placeholder = { year: 2024, is_audited: false };
+
+  it("publishes rows only when every year is audited", () => {
+    expect(auditedYears([audited])).toEqual([audited]);
+    expect(auditedYears([audited, placeholder])).toEqual([]);
+    expect(auditedYears([placeholder])).toEqual([]);
+    expect(auditedYears(null)).toEqual([]);
   });
 });

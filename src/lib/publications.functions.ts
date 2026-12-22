@@ -33,15 +33,14 @@ export interface PublicationRow {
 }
 
 export const getPublications = createServerFn({ method: "GET" }).handler(
-  async (): Promise<PublicationRow[]> => {
+  async (): Promise<PublicationRow[] | null> => {
     // Degrade, never throw. This runs in the /research route loader, so a
     // rejection here 500s the whole page, including the header, nav, and
-    // Substack link that don't depend on this data at all. An empty list
-    // renders the page's own empty states, which is a far better outcome for a
-    // reader (and for a crawler) than an error page when the database is
-    // briefly unreachable or a key has rotated.
+    // Substack link that don't depend on this data at all. Null means the
+    // database was unreachable, which callers must not present as "nothing is
+    // published yet": an empty list means that.
     const { readPublications } = await import("@/lib/publications.server");
-    return (await readPublications()) ?? [];
+    return readPublications();
   },
 );
 

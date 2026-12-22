@@ -30,7 +30,7 @@ import { CONTENT_ROUTES } from "./src/lib/content-routes";
 //   'unsafe-inline'. Follow-up: per-request nonces so it can be dropped.
 // - styles: own stylesheet plus React style attributes. Fonts are self-hosted.
 // - images: own files and data: URIs, plus the Supabase storage host.
-const SUPABASE_ORIGIN = "https://mxjrtmratusuxhpxtwmg.supabase.co";
+const SUPABASE_ORIGIN = "https://jtbqmipikzrjnlxxgpjj.supabase.co";
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com",

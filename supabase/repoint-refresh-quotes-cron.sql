@@ -1,4 +1,4 @@
--- Quote-refresh cron for the production hook (project mxjrtmratusuxhpxtwmg).
+-- Quote-refresh cron for the production hook (project jtbqmipikzrjnlxxgpjj).
 -- Run in the Supabase SQL Editor. This is the source-of-truth runbook for the
 -- pg_cron job that keeps quote_cache / benchmark_monthly fresh on the live site.
 --

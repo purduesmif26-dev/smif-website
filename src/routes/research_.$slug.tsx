@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { socialMeta, canonical, OG_RESEARCH, ORG_ID, SITE_URL, jsonLd } from "@/lib/seo";
 import { getPublicationBySlug, type PublicationRow } from "@/lib/publications.functions";
 import { SERIES_LABEL, formatLabel } from "@/lib/publication-series";
+import { outageHeaders } from "@/lib/outage";
 import { findMemberBySlug, memberSlug } from "@/data/team";
 
 /**
@@ -14,7 +15,7 @@ import { findMemberBySlug, memberSlug } from "@/data/team";
  * and Report markup; the PDF stays where it is and is one click away.
  *
  * The loader never throws an error: an unknown slug is a 404 (notFound), and
- * an unreachable database renders a short message instead of a 500.
+ * an unreachable database renders a short message, served as a 503.
  */
 export const Route = createFileRoute("/research_/$slug")({
   loader: async ({ params }) => {
@@ -24,16 +25,16 @@ export const Route = createFileRoute("/research_/$slug")({
       ? { pub: result.pub as PublicationRow | null }
       : { pub: null as PublicationRow | null };
   },
+  headers: ({ loaderData }) => outageHeaders(!loaderData?.pub),
   component: PublicationPage,
   head: ({ loaderData, params }) => {
     const pub = loaderData?.pub;
     const url = canonical(`/research/${params.slug}`);
     if (!pub) {
-      // Database unreachable: keep the page out of the index until it can say
-      // what the publication is.
-      return {
-        meta: [{ title: "Research | Purdue SMIF" }, { name: "robots", content: "noindex, follow" }],
-      };
+      // Database unreachable. No noindex here: the 503 already keeps this
+      // version out of the index, and a noindex would drop the page's existing
+      // listing over a temporary failure.
+      return { meta: [{ title: "Research | Purdue SMIF" }] };
     }
     const series = SERIES_LABEL[pub.category];
     const title = `${pub.title} | Purdue SMIF`;

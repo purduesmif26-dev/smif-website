@@ -30,10 +30,13 @@ export async function readPublications(): Promise<PublicationRow[] | null> {
 }
 
 /**
- * Slugs for the sitemap. An empty list when the table is unreachable, so the
- * sitemap still renders with every other URL.
+ * Slugs for the sitemap, or null when the table is unreachable: the sitemap
+ * still renders with every other URL, but must not be cached in that state.
  */
-export async function publicationSitemapEntries(): Promise<{ slug: string; lastmod: string }[]> {
+export async function publicationSitemapEntries(): Promise<
+  { slug: string; lastmod: string }[] | null
+> {
   const rows = await readPublications();
-  return (rows ?? []).map((p) => ({ slug: p.slug, lastmod: p.created_at.slice(0, 10) }));
+  if (!rows) return null;
+  return rows.map((p) => ({ slug: p.slug, lastmod: p.created_at.slice(0, 10) }));
 }
