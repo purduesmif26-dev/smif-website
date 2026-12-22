@@ -57,8 +57,11 @@ const SECURITY_HEADERS = {
   "cross-origin-opener-policy": "same-origin",
   "content-security-policy-report-only": CSP,
 };
+// no-transform stops Cloudflare (when it proxies the domain) from rewriting every
+// email address into a /cdn-cgi/l/email-protection link, which is a 404 to
+// crawlers and hides the address from them.
 const cache = (sMaxAge: number, swr: number) => ({
-  "cache-control": `public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,
+  "cache-control": `public, no-transform, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,
 });
 const LIVE_PAGES = ["/", "/holdings", "/performance", "/research", "/sectors"];
 const STATIC_PAGES = [

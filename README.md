@@ -159,8 +159,8 @@ deployments. CI (`.github/workflows/ci.yml`) installs from `bun.lock`
 (`bun install --frozen-lockfile`) and runs typecheck, lint, unit tests, the
 production build, and the browser + accessibility suite on every pull request.
 
-After each successful production deployment, `.github/workflows/post-deploy.yml`
-runs `npm run check:assets -- <url>`: it requests every CSS and JS bundle the live
+After each push to `main` (once Vercel finishes) and once a day,
+`.github/workflows/post-deploy.yml` runs `npm run check:assets -- <url>`: it requests every CSS and JS bundle the live
 pages reference five times and fails on anything but a 200. The other suites run
 against local servers and cannot see the CDN. Run it by hand from the Actions tab
 (workflow_dispatch) after a Cloudflare purge.
