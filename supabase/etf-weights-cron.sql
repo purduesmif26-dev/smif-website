@@ -1,5 +1,5 @@
 -- Daily scrape of State Street's published SPY sector breakdown (project
--- mxjrtmratusuxhpxtwmg). Source-of-truth runbook, like repoint-refresh-quotes-cron.sql.
+-- jtbqmipikzrjnlxxgpjj). Source-of-truth runbook, like repoint-refresh-quotes-cron.sql.
 -- Needs migration 20261020170000_add_etf_sector_weights.sql and the pg_cron /
 -- pg_net extensions. The `x-refresh-secret` header must equal Vercel's
 -- REFRESH_HOOK_SECRET (the same value the other hooks check).

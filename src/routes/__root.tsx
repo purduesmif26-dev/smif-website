@@ -192,7 +192,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           type: "font/woff2",
           crossOrigin: "anonymous",
         },
-        { rel: "dns-prefetch", href: "https://mxjrtmratusuxhpxtwmg.supabase.co" },
+        { rel: "dns-prefetch", href: "https://jtbqmipikzrjnlxxgpjj.supabase.co" },
       ],
       scripts: [
         // Vercel Web Analytics + Speed Insights.
