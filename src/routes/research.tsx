@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { ArrowUpRight, Download, ExternalLink, Rss, Search } from "lucide-react";
 import { socialMeta, canonical, breadcrumbLd, OG_RESEARCH, PAGE_META, jsonLd } from "@/lib/seo";
 import { getPublications, type PublicationRow } from "@/lib/publications.functions";
+import { outageHeaders } from "@/lib/outage";
 import { findMemberBySlug, memberSlug } from "@/data/team";
 import { SERIES_LABEL, formatLabel } from "@/lib/publication-series";
 
@@ -79,7 +80,12 @@ export const Route = createFileRoute("/research")({
   // page renders fully-formed HTML (no client-side loading spinner, fully
   // indexable by crawlers). Client-side search/sort still operate on the
   // returned array.
-  loader: async (): Promise<{ pubs: PublicationRow[] }> => ({ pubs: await getPublications() }),
+  // `unavailable` separates a database outage from an empty library.
+  loader: async (): Promise<{ pubs: PublicationRow[]; unavailable: boolean }> => {
+    const pubs = await getPublications();
+    return { pubs: pubs ?? [], unavailable: pubs === null };
+  },
+  headers: ({ loaderData }) => outageHeaders(loaderData?.unavailable ?? false),
   validateSearch: (search: Record<string, unknown>): ResearchSearch => ({
     series: isCategory(search.series) ? search.series : undefined,
     q: typeof search.q === "string" && search.q.trim() ? search.q : undefined,
@@ -175,7 +181,7 @@ const byNewest = (a: PublicationRow, b: PublicationRow) =>
   +new Date(b.created_at) - +new Date(a.created_at);
 
 function Research() {
-  const { pubs } = Route.useLoaderData();
+  const { pubs, unavailable } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [query, setQuery] = useState(search.q ?? "");
@@ -291,173 +297,197 @@ function Research() {
         </section>
       )}
 
-      {/* ── Series ───────────────────────────────────────────────── */}
-      <section className="container-prose pt-16" aria-labelledby="series-heading">
-        <h2
-          id="series-heading"
-          className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground"
-        >
-          Series
-        </h2>
-        {published.length > 0 && (
-          <ul
-            className={`mt-5 grid gap-px border border-border bg-border ${published.length > 1 ? "sm:grid-cols-2" : ""} ${LG_COLS[published.length]}`}
+      {unavailable && (
+        <section className="container-prose py-16" role="status">
+          <h2 className="font-display text-3xl font-bold">The library can't load right now.</h2>
+          <p className="mt-4 max-w-2xl text-muted-foreground">
+            Our publications are temporarily unavailable. Try again in a few minutes, or read{" "}
+            <a
+              href={SUBSTACK_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="link-underline font-medium text-gold-deep hover:text-ink"
+            >
+              our Substack
+              <span className="sr-only"> (opens in new tab)</span>
+            </a>
+            .
+          </p>
+        </section>
+      )}
+
+      {!unavailable && (
+        <>
+          {/* ── Series ───────────────────────────────────────────────── */}
+          <section className="container-prose pt-16" aria-labelledby="series-heading">
+            <h2
+              id="series-heading"
+              className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground"
+            >
+              Series
+            </h2>
+            {published.length > 0 && (
+              <ul
+                className={`mt-5 grid gap-px border border-border bg-border ${published.length > 1 ? "sm:grid-cols-2" : ""} ${LG_COLS[published.length]}`}
+              >
+                {published.map((s) => {
+                  const n = countFor(s.value);
+                  const isActive = active === s.value;
+                  return (
+                    <li
+                      key={s.value}
+                      // An odd count leaves one card alone on the last two-column
+                      // row; it spans the row there.
+                      className={`bg-background ${published.length % 2 === 1 && published.length > 1 ? "sm:last:col-span-2 lg:last:col-span-1" : ""}`}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          selectSeries(isActive ? "all" : s.value);
+                          document
+                            .getElementById("library")
+                            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}
+                        className={`group flex h-full w-full flex-col p-6 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
+                          isActive ? "bg-secondary" : "hover:bg-secondary/50"
+                        }`}
+                      >
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
+                          {s.cadence ?? s.byline}
+                        </span>
+                        <span className="mt-2 font-display text-xl font-bold leading-tight">
+                          {s.label}
+                        </span>
+                        <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                          {s.description}
+                        </span>
+                        <span className="mt-auto flex items-center justify-between pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                          {`${n} ${n === 1 ? "issue" : "issues"}`}
+                          <ArrowUpRight
+                            className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {upcoming.length > 0 && (
+              <p className="mt-4 text-sm text-muted-foreground">
+                {published.length > 0 ? "Also coming to the library: " : "Coming to the library: "}
+                {upcoming.map((s) => s.label).join(", ")}.
+              </p>
+            )}
+          </section>
+
+          {/* ── Library ──────────────────────────────────────────────── */}
+          <section
+            id="library"
+            className="container-prose scroll-mt-20 py-16"
+            aria-labelledby="library-heading"
           >
-            {published.map((s) => {
-              const n = countFor(s.value);
-              const isActive = active === s.value;
-              return (
-                <li
-                  key={s.value}
-                  // An odd count leaves one card alone on the last two-column
-                  // row; it spans the row there.
-                  className={`bg-background ${published.length % 2 === 1 && published.length > 1 ? "sm:last:col-span-2 lg:last:col-span-1" : ""}`}
-                >
+            <div className="flex flex-col gap-6 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
+              <div>
+                <h2 id="library-heading" className="font-display text-3xl font-bold">
+                  {activeSeries ? activeSeries.label : "Library"}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {activeSeries
+                    ? [activeSeries.byline, activeSeries.cadence].filter(Boolean).join(" · ")
+                    : "Every publication, newest first."}
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative w-full sm:w-64">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search titles, topics, authors…"
+                    aria-label="Search publications"
+                    className="w-full border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-gold"
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  Sort
+                  <select
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value as SortKey)}
+                    aria-label="Sort publications"
+                    className="border border-input bg-background px-2 py-1.5 text-xs font-medium tracking-normal text-foreground outline-none focus:border-gold"
+                  >
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="title">Title (A-Z)</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {/* role="group" + aria-pressed, matching the /team scope chips: these
+            filter one list in place, so they are toggles, not tabs. */}
+            <div
+              role="group"
+              aria-label="Filter publications by series"
+              className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+            >
+              {[{ value: "all" as const, label: "All" }, ...chips].map((o) => {
+                const isActive = active === o.value;
+                return (
                   <button
+                    key={o.value}
                     type="button"
                     aria-pressed={isActive}
-                    onClick={() => {
-                      selectSeries(isActive ? "all" : s.value);
-                      document
-                        .getElementById("library")
-                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }}
-                    className={`group flex h-full w-full flex-col p-6 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
-                      isActive ? "bg-secondary" : "hover:bg-secondary/50"
+                    onClick={() => selectSeries(o.value)}
+                    className={`press shrink-0 min-h-9 rounded-full border px-3.5 text-[11px] font-semibold uppercase tracking-[0.14em] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-1 ${
+                      isActive
+                        ? "border-ink bg-ink text-background"
+                        : "border-border bg-background text-muted-foreground hover:border-ink hover:text-foreground"
                     }`}
                   >
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
-                      {s.cadence ?? s.byline}
-                    </span>
-                    <span className="mt-2 font-display text-xl font-bold leading-tight">
-                      {s.label}
-                    </span>
-                    <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                      {s.description}
-                    </span>
-                    <span className="mt-auto flex items-center justify-between pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                      {`${n} ${n === 1 ? "issue" : "issues"}`}
-                      <ArrowUpRight
-                        className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </span>
+                    {o.label}
                   </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {upcoming.length > 0 && (
-          <p className="mt-4 text-sm text-muted-foreground">
-            {published.length > 0 ? "Also coming to the library: " : "Coming to the library: "}
-            {upcoming.map((s) => s.label).join(", ")}.
-          </p>
-        )}
-      </section>
-
-      {/* ── Library ──────────────────────────────────────────────── */}
-      <section
-        id="library"
-        className="container-prose scroll-mt-20 py-16"
-        aria-labelledby="library-heading"
-      >
-        <div className="flex flex-col gap-6 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2 id="library-heading" className="font-display text-3xl font-bold">
-              {activeSeries ? activeSeries.label : "Library"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {activeSeries
-                ? [activeSeries.byline, activeSeries.cadence].filter(Boolean).join(" · ")
-                : "Every publication, newest first."}
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative w-full sm:w-64">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search titles, topics, authors…"
-                aria-label="Search publications"
-                className="w-full border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-gold"
-              />
+                );
+              })}
             </div>
-            <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Sort
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-                aria-label="Sort publications"
-                className="border border-input bg-background px-2 py-1.5 text-xs font-medium tracking-normal text-foreground outline-none focus:border-gold"
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="title">Title (A-Z)</option>
-              </select>
-            </label>
-          </div>
-        </div>
 
-        {/* role="group" + aria-pressed, matching the /team scope chips: these
-            filter one list in place, so they are toggles, not tabs. */}
-        <div
-          role="group"
-          aria-label="Filter publications by series"
-          className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
-        >
-          {[{ value: "all" as const, label: "All" }, ...chips].map((o) => {
-            const isActive = active === o.value;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => selectSeries(o.value)}
-                className={`press shrink-0 min-h-9 rounded-full border px-3.5 text-[11px] font-semibold uppercase tracking-[0.14em] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-1 ${
-                  isActive
-                    ? "border-ink bg-ink text-background"
-                    : "border-border bg-background text-muted-foreground hover:border-ink hover:text-foreground"
-                }`}
-              >
-                {o.label}
-              </button>
-            );
-          })}
-        </div>
+            <div className="mt-8">
+              {filtered.length === 0 ? (
+                <EmptyState series={activeSeries} query={query} />
+              ) : (
+                groups.map((g) => (
+                  <div key={g.year ?? "all"} className="mb-10 last:mb-0">
+                    {g.year !== null && (
+                      <h3 className="mb-2 font-mono text-xs uppercase tracking-[0.22em] text-muted-foreground">
+                        {g.year}
+                      </h3>
+                    )}
+                    <ol className="border-t border-border">
+                      {g.items.map((p) => (
+                        <PublicationRowItem key={p.id} pub={p} showSeries={active === "all"} />
+                      ))}
+                    </ol>
+                  </div>
+                ))
+              )}
+            </div>
 
-        <div className="mt-8">
-          {filtered.length === 0 ? (
-            <EmptyState series={activeSeries} query={query} />
-          ) : (
-            groups.map((g) => (
-              <div key={g.year ?? "all"} className="mb-10 last:mb-0">
-                {g.year !== null && (
-                  <h3 className="mb-2 font-mono text-xs uppercase tracking-[0.22em] text-muted-foreground">
-                    {g.year}
-                  </h3>
-                )}
-                <ol className="border-t border-border">
-                  {g.items.map((p) => (
-                    <PublicationRowItem key={p.id} pub={p} showSeries={active === "all"} />
-                  ))}
-                </ol>
-              </div>
-            ))
-          )}
-        </div>
-
-        <p className="mt-16 max-w-3xl border-t border-border pt-6 text-xs leading-relaxed text-muted-foreground">
-          Student research produced as part of the Purdue Student Managed Investment Fund for
-          educational purposes. It is not investment advice or a recommendation to buy or sell any
-          security. Views are the authors' as of the publication date and may change without notice.
-        </p>
-      </section>
+            <p className="mt-16 max-w-3xl border-t border-border pt-6 text-xs leading-relaxed text-muted-foreground">
+              Student research produced as part of the Purdue Student Managed Investment Fund for
+              educational purposes. It is not investment advice or a recommendation to buy or sell
+              any security. Views are the authors' as of the publication date and may change without
+              notice.
+            </p>
+          </section>
+        </>
+      )}
     </>
   );
 }

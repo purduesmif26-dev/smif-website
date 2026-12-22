@@ -11,7 +11,9 @@
 // against the dev server and never sees the CDN.
 
 const ATTEMPTS = Number(process.env.CHECK_ASSETS_ATTEMPTS ?? 5);
-const PAGES = ["/", "/holdings", "/team"];
+// /performance and /research answer 503 when the database is unreachable, so
+// listing them also catches a deployment that is missing its Supabase variables.
+const PAGES = ["/", "/holdings", "/team", "/performance", "/research"];
 
 const base = (process.argv[2] ?? process.env.CHECK_ASSETS_URL ?? "").replace(/\/+$/, "");
 if (!/^https?:\/\//.test(base)) {

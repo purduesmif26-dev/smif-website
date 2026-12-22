@@ -15,8 +15,9 @@ npm run dev             # http://localhost:8080
 ### Environment variables
 
 The app reads these at build and request time. Without them, pages still render —
-every route degrades to static data rather than erroring — but live quotes,
-performance, publications and the contact form will not work.
+no route errors — but live quotes, performance, publications and the contact form
+will not work. `/performance` and `/research` show a notice and answer 503, so
+search engines keep their last good copy.
 
 | Variable                        | Needed for                            | Where it comes from                                       |
 | ------------------------------- | ------------------------------------- | --------------------------------------------------------- |

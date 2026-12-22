@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import {
+  auditedYears,
   computeWindowStats,
   monthRuns,
   WINDOW_MONTHS,
@@ -32,12 +33,12 @@ import {
   OG_PERFORMANCE,
   jsonLd,
 } from "@/lib/seo";
+import { outageHeaders } from "@/lib/outage";
 import { Reveal } from "@/components/Reveal";
 import {
   getFundPerformance,
   getFundMonthlyHistory,
   type PerfRow,
-  type PerfKpis,
   type MonthlyPoint,
 } from "@/lib/fund-performance.functions";
 
@@ -51,13 +52,14 @@ function monthEnd(month: string): string | null {
 export const Route = createFileRoute("/performance")({
   component: Performance,
   // SSR loader — fetch both series server-side so crawlers, link previews,
-  // and no-JS visitors get the real figures instead of the illustrative
-  // fallbacks (the client useQuery calls below seed from this and own
-  // refreshing thereafter).
+  // and no-JS visitors get the real figures (the client useQuery calls below
+  // seed from this and own refreshing thereafter). When the monthly series is
+  // missing the page shows a notice and no figures, and is served as a 503.
   loader: async () => {
     const [perf, monthly] = await Promise.all([getFundPerformance(), getFundMonthlyHistory()]);
     return { perf, monthly };
   },
+  headers: ({ loaderData }) => outageHeaders(!loaderData?.monthly),
   head: ({ loaderData }) => ({
     meta: [
       { title: "Performance & Track Record vs. the S&P 500 | Purdue SMIF" },
@@ -77,9 +79,7 @@ export const Route = createFileRoute("/performance")({
     links: [{ rel: "canonical", href: canonical("/performance") }],
     scripts: [
       breadcrumbLd("Performance", "/performance"),
-      // Only when the real monthly series loaded. Without it the page shows
-      // illustrative placeholder figures (and says so), and describing those as a
-      // dataset of the fund's returns would be false.
+      // Only when the monthly series loaded: without it there is no dataset.
       ...(loaderData?.monthly
         ? [
             {
@@ -91,21 +91,6 @@ export const Route = createFileRoute("/performance")({
     ],
   }),
 });
-
-// Hardcoded fallback — used only if the fund_performance table fetch fails.
-const FALLBACK_ROWS: PerfRow[] = [
-  { year: 2024, smif_return: 22.4, bench_return: 24.2, is_audited: false },
-  { year: 2023, smif_return: 27.1, bench_return: 26.3, is_audited: false },
-  { year: 2022, smif_return: -15.8, bench_return: -18.1, is_audited: false },
-  { year: 2021, smif_return: 29.6, bench_return: 28.7, is_audited: false },
-  { year: 2020, smif_return: 19.2, bench_return: 18.4, is_audited: false },
-  { year: 2019, smif_return: 30.1, bench_return: 31.5, is_audited: false },
-];
-const FALLBACK_KPIS: PerfKpis = {
-  one_year: 22.4,
-  five_year_annualized: 15.6,
-  inception_annualized: 12.8,
-};
 
 type Mode = "cumulative" | "annual";
 type Series = "both" | "smif" | "bench";
@@ -234,10 +219,12 @@ function Performance() {
     initialData: initial.monthly ?? undefined,
   });
 
-  const years: PerfRow[] =
-    perfData?.rows && perfData.rows.length > 0 ? perfData.rows : FALLBACK_ROWS;
-  const kpis: PerfKpis = perfData?.kpis ?? FALLBACK_KPIS;
-  const allAudited = years.length > 0 && years.every((r) => r.is_audited);
+  // Only audited years are published. The fund_performance table was seeded with
+  // placeholder rows (is_audited = false) that do not match the custodian
+  // statements, so one unaudited row withholds the whole annual section. There
+  // is no hardcoded fallback: a figure that is not the fund's is not shown.
+  const years = useMemo<PerfRow[]>(() => auditedYears(perfData?.rows), [perfData]);
+  const showAnnual = years.length > 0;
 
   // Both measurement windows, derived from the single monthly series with the
   // same pure helpers the server uses. computeWindowStats re-bases growth to
@@ -267,7 +254,7 @@ function Performance() {
   const windowLabel = WINDOW_LABEL[activeWindow];
   const windowStartMonth = windowStats?.series[0]?.month ?? monthlyData?.inceptionMonth ?? "";
 
-  // Prefer real KPIs derived from the monthly series when available.
+  // KPIs come from the monthly series only.
   const KPI_STATS = useMemo(() => {
     if (monthlyData) {
       const k = monthlyData.kpis;
@@ -290,20 +277,8 @@ function Performance() {
         },
       ];
     }
-    return [
-      { l: "1Y Return", v: fmtPct(kpis.one_year), pos: kpis.one_year >= 0 },
-      {
-        l: "5Y Annualized",
-        v: fmtPct(kpis.five_year_annualized),
-        pos: kpis.five_year_annualized >= 0,
-      },
-      {
-        l: "Inception Annualized",
-        v: fmtPct(kpis.inception_annualized),
-        pos: kpis.inception_annualized >= 0,
-      },
-    ];
-  }, [monthlyData, kpis, activeWindow, windowStats]);
+    return [];
+  }, [monthlyData, activeWindow, windowStats]);
 
   // Risk & return analytics — derived server-side from the monthly series.
   type Tone = "pos" | "neg" | "neutral";
@@ -468,23 +443,22 @@ function Performance() {
             Measured against the S&amp;P 500 Total Return Index, proxied by SPY. The fund was
             established in 1995; the audited monthly series begins October 2013, when it moved to
             its current custodian.
-            {monthlyData ? "" : allAudited ? "" : " Returns shown are illustrative."}
           </p>
         </div>
         <div className="absolute bottom-0 left-0 right-0 h-px bg-white/10" />
       </section>
 
-      {!monthlyData && !allAudited && (
-        <div className="container-prose pt-10">
+      {!monthlyData && (
+        <div className="container-prose pt-10" role="status">
           <div className="border border-gold/40 bg-secondary/30 p-5 md:p-6 flex items-start gap-4">
             <span className="rule-gold mt-2 shrink-0" aria-hidden="true" />
             <div className="flex-1">
-              <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-gold-deep mb-1">
-                Work in progress
-              </div>
+              <h2 className="font-body text-base font-semibold text-ink mb-1">
+                Performance data can't load right now.
+              </h2>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                The return series could not be loaded. Returns shown are illustrative placeholders,
-                not the fund's results.
+                The fund's return series is temporarily unavailable, so no figures are shown. Try
+                again in a few minutes.
               </p>
             </div>
           </div>
@@ -493,28 +467,28 @@ function Performance() {
 
       <section className="container-prose py-10 space-y-12 pt-14">
         {/* ── KPI cards ─────────────────────────────────────────── */}
-        <Reveal
-          className={`grid gap-px bg-border ${KPI_STATS.length === 4 ? "md:grid-cols-4" : "md:grid-cols-3"}`}
-        >
-          {KPI_STATS.map(({ l, v, pos }) => (
-            <div
-              key={l}
-              className="bg-card p-8 flex flex-col gap-1 border border-border hover-raise"
-            >
-              <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{l}</div>
+        {monthlyData && (
+          <Reveal className="grid gap-px bg-border md:grid-cols-4">
+            {KPI_STATS.map(({ l, v, pos }) => (
               <div
-                className={`font-display text-4xl font-bold mt-1 inline-flex items-baseline gap-1.5 ${pos ? "text-gain" : "text-loss"}`}
+                key={l}
+                className="bg-card p-8 flex flex-col gap-1 border border-border hover-raise"
               >
-                {pos ? (
-                  <ArrowUp className="h-6 w-6" aria-hidden="true" />
-                ) : (
-                  <ArrowDown className="h-6 w-6" aria-hidden="true" />
-                )}
-                <span>{v}</span>
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{l}</div>
+                <div
+                  className={`font-display text-4xl font-bold mt-1 inline-flex items-baseline gap-1.5 ${pos ? "text-gain" : "text-loss"}`}
+                >
+                  {pos ? (
+                    <ArrowUp className="h-6 w-6" aria-hidden="true" />
+                  ) : (
+                    <ArrowDown className="h-6 w-6" aria-hidden="true" />
+                  )}
+                  <span>{v}</span>
+                </div>
               </div>
-            </div>
-          ))}
-        </Reveal>
+            ))}
+          </Reveal>
+        )}
         {monthlyData && (
           <p className="-mt-8 text-xs text-muted-foreground">
             As of {formatMonth(monthlyData.lastMonth)} month-end. 1Y and 5Y are trailing calendar
@@ -564,8 +538,9 @@ function Performance() {
               ))}
             </div>
             <span className="text-xs text-muted-foreground">
-              Applies to the analytics and monthly chart below. The annual table and the 1Y, 5Y and
-              inception cards above are unaffected.
+              Applies to the analytics and monthly chart below. The{" "}
+              {showAnnual ? "annual table and the " : ""}1Y, 5Y and inception cards above are
+              unaffected.
             </span>
           </Reveal>
         )}
@@ -825,191 +800,195 @@ function Performance() {
           </Reveal>
         )}
 
-        {/* ── Annual chart ─────────────────────────────────────── */}
-        <Reveal className="border border-border bg-card p-6 md:p-10" delay={0.08}>
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-8">
-            <div>
-              <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground mb-2">
-                Annual · Audited Years
-              </div>
-              <h2 className="font-display text-2xl font-bold text-ink md:text-3xl">
-                {mode === "cumulative" ? `Growth of $1 since ${baseYear}` : "Annual returns"}
-              </h2>
-            </div>
+        {showAnnual && (
+          <>
+            {/* ── Annual chart ─────────────────────────────────────── */}
+            <Reveal className="border border-border bg-card p-6 md:p-10" delay={0.08}>
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-8">
+                <div>
+                  <div className="text-xs uppercase tracking-[0.22em] text-muted-foreground mb-2">
+                    Annual · Audited Years
+                  </div>
+                  <h2 className="font-display text-2xl font-bold text-ink md:text-3xl">
+                    {mode === "cumulative" ? `Growth of $1 since ${baseYear}` : "Annual returns"}
+                  </h2>
+                </div>
 
-            <div className="flex flex-wrap gap-2">
-              <div
-                className="inline-flex border border-border"
-                role="group"
-                aria-label="Annual chart measure"
-              >
-                {(
-                  [
-                    { k: "cumulative", label: "Cumulative" },
-                    { k: "annual", label: "Annual" },
-                  ] as { k: Mode; label: string }[]
-                ).map((b) => (
-                  <button
-                    key={b.k}
-                    type="button"
-                    onClick={() => setMode(b.k)}
-                    aria-pressed={mode === b.k}
-                    className={toggleClass(mode === b.k)}
+                <div className="flex flex-wrap gap-2">
+                  <div
+                    className="inline-flex border border-border"
+                    role="group"
+                    aria-label="Annual chart measure"
                   >
-                    {b.label}
-                  </button>
-                ))}
-              </div>
+                    {(
+                      [
+                        { k: "cumulative", label: "Cumulative" },
+                        { k: "annual", label: "Annual" },
+                      ] as { k: Mode; label: string }[]
+                    ).map((b) => (
+                      <button
+                        key={b.k}
+                        type="button"
+                        onClick={() => setMode(b.k)}
+                        aria-pressed={mode === b.k}
+                        className={toggleClass(mode === b.k)}
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
 
-              <div
-                className="inline-flex border border-border"
-                role="group"
-                aria-label="Annual chart series"
-              >
-                {(
-                  [
-                    { k: "both", label: "Both" },
-                    { k: "smif", label: "SMIF" },
-                    { k: "bench", label: "S&P 500" },
-                  ] as { k: Series; label: string }[]
-                ).map((b) => (
-                  <button
-                    key={b.k}
-                    type="button"
-                    onClick={() => setSeries(b.k)}
-                    aria-pressed={series === b.k}
-                    className={toggleClass(series === b.k, "bg-gold-deep")}
+                  <div
+                    className="inline-flex border border-border"
+                    role="group"
+                    aria-label="Annual chart series"
                   >
-                    {b.label}
-                  </button>
-                ))}
+                    {(
+                      [
+                        { k: "both", label: "Both" },
+                        { k: "smif", label: "SMIF" },
+                        { k: "bench", label: "S&P 500" },
+                      ] as { k: Series; label: string }[]
+                    ).map((b) => (
+                      <button
+                        key={b.k}
+                        type="button"
+                        onClick={() => setSeries(b.k)}
+                        aria-pressed={series === b.k}
+                        className={toggleClass(series === b.k, "bg-gold-deep")}
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          <div className="h-[380px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#E0DDD5" strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="year"
-                  stroke="#6B6860"
-                  tick={{ fontSize: 11, fontFamily: "IBM Plex Mono" }}
-                  tickLine={false}
-                  axisLine={{ stroke: "#E0DDD5" }}
-                  minTickGap={24}
-                  interval="preserveStartEnd"
-                />
+              <div className="h-[380px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                    <CartesianGrid stroke="#E0DDD5" strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="year"
+                      stroke="#6B6860"
+                      tick={{ fontSize: 11, fontFamily: "IBM Plex Mono" }}
+                      tickLine={false}
+                      axisLine={{ stroke: "#E0DDD5" }}
+                      minTickGap={24}
+                      interval="preserveStartEnd"
+                    />
 
-                <YAxis
-                  stroke="#6B6860"
-                  tick={{ fontSize: 11, fontFamily: "IBM Plex Mono" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => (mode === "cumulative" ? `${v.toFixed(1)}×` : `${v}%`)}
-                />
-                {mode === "annual" && <ReferenceLine y={0} stroke="#E0DDD5" strokeWidth={1} />}
-                <Tooltip
-                  cursor={{ stroke: BENCH_COLOR, strokeDasharray: "4 4", strokeWidth: 1 }}
-                  content={<ChartTooltip mode={mode} />}
-                />
-                <Legend
-                  iconType="circle"
-                  wrapperStyle={{ fontSize: 11, paddingTop: 16, fontFamily: "IBM Plex Mono" }}
-                />
-                {/* Linear, not monotone: a smoothed curve between yearly points draws an
+                    <YAxis
+                      stroke="#6B6860"
+                      tick={{ fontSize: 11, fontFamily: "IBM Plex Mono" }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={(v) => (mode === "cumulative" ? `${v.toFixed(1)}×` : `${v}%`)}
+                    />
+                    {mode === "annual" && <ReferenceLine y={0} stroke="#E0DDD5" strokeWidth={1} />}
+                    <Tooltip
+                      cursor={{ stroke: BENCH_COLOR, strokeDasharray: "4 4", strokeWidth: 1 }}
+                      content={<ChartTooltip mode={mode} />}
+                    />
+                    <Legend
+                      iconType="circle"
+                      wrapperStyle={{ fontSize: 11, paddingTop: 16, fontFamily: "IBM Plex Mono" }}
+                    />
+                    {/* Linear, not monotone: a smoothed curve between yearly points draws an
                     intra-year path the fund never took. */}
-                {showSmif && (
-                  <Line
-                    type="linear"
-                    dataKey="smif"
-                    name="SMIF"
-                    stroke={SMIF_COLOR}
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: SMIF_COLOR, strokeWidth: 0 }}
-                    activeDot={{ r: 6, stroke: SMIF_COLOR, strokeWidth: 2, fill: "#fff" }}
-                  />
-                )}
-                {showBench && (
-                  <Line
-                    type="linear"
-                    dataKey="bench"
-                    name="S&P 500 TR"
-                    stroke={BENCH_COLOR}
-                    strokeWidth={2}
-                    strokeDasharray="6 4"
-                    dot={{ r: 3, fill: BENCH_COLOR, strokeWidth: 0 }}
-                    activeDot={{ r: 5, stroke: BENCH_COLOR, strokeWidth: 2, fill: "#fff" }}
-                  />
-                )}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </Reveal>
+                    {showSmif && (
+                      <Line
+                        type="linear"
+                        dataKey="smif"
+                        name="SMIF"
+                        stroke={SMIF_COLOR}
+                        strokeWidth={2.5}
+                        dot={{ r: 4, fill: SMIF_COLOR, strokeWidth: 0 }}
+                        activeDot={{ r: 6, stroke: SMIF_COLOR, strokeWidth: 2, fill: "#fff" }}
+                      />
+                    )}
+                    {showBench && (
+                      <Line
+                        type="linear"
+                        dataKey="bench"
+                        name="S&P 500 TR"
+                        stroke={BENCH_COLOR}
+                        strokeWidth={2}
+                        strokeDasharray="6 4"
+                        dot={{ r: 3, fill: BENCH_COLOR, strokeWidth: 0 }}
+                        activeDot={{ r: 5, stroke: BENCH_COLOR, strokeWidth: 2, fill: "#fff" }}
+                      />
+                    )}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </Reveal>
 
-        {/* ── Annual returns table ───────────────────────────────── */}
-        <Reveal className="border border-border">
-          <div
-            className="overflow-x-auto"
-            tabIndex={0}
-            role="region"
-            aria-label="Annual returns, SMIF vs. the S&P 500 total return"
-          >
-            <table className="w-full text-left text-sm md:text-base">
-              <thead className="bg-ink text-background">
-                <tr>
-                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider">
-                    Year
-                  </th>
-                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
-                    SMIF
-                  </th>
-                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
-                    S&P 500 TR
-                  </th>
-                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
-                    Spread
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {tableRows.map((r, idx) => {
-                  const spread = r.smif_return - r.bench_return;
-                  return (
-                    <tr
-                      key={r.year}
-                      className={`border-t border-border hover:bg-secondary/50 transition-colors duration-150 ${idx % 2 !== 0 ? "bg-secondary/20" : ""}`}
-                    >
-                      <td className="px-2 py-4 sm:px-3 md:px-6 md:py-5 font-display font-bold text-ink">
-                        {r.year}
-                      </td>
-                      <td
-                        className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-medium ${r.smif_return >= 0 ? "text-gain" : "text-loss"}`}
-                      >
-                        <span className="inline-flex items-center justify-end gap-1">
-                          {r.smif_return >= 0 ? (
-                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                          ) : (
-                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          {fmtPct(r.smif_return)}
-                        </span>
-                      </td>
-                      <td className="px-2 py-4 sm:px-3 md:px-6 md:py-5 font-mono text-right text-muted-foreground">
-                        {fmtPct(r.bench_return)}
-                      </td>
-                      <td
-                        className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-semibold ${spread >= 0 ? "text-gain" : "text-loss"}`}
-                      >
-                        {fmtPct(spread)}
-                      </td>
+            {/* ── Annual returns table ───────────────────────────────── */}
+            <Reveal className="border border-border">
+              <div
+                className="overflow-x-auto"
+                tabIndex={0}
+                role="region"
+                aria-label="Annual returns, SMIF vs. the S&P 500 total return"
+              >
+                <table className="w-full text-left text-sm md:text-base">
+                  <thead className="bg-ink text-background">
+                    <tr>
+                      <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider">
+                        Year
+                      </th>
+                      <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
+                        SMIF
+                      </th>
+                      <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
+                        S&P 500 TR
+                      </th>
+                      <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
+                        Spread
+                      </th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Reveal>
+                  </thead>
+                  <tbody>
+                    {tableRows.map((r, idx) => {
+                      const spread = r.smif_return - r.bench_return;
+                      return (
+                        <tr
+                          key={r.year}
+                          className={`border-t border-border hover:bg-secondary/50 transition-colors duration-150 ${idx % 2 !== 0 ? "bg-secondary/20" : ""}`}
+                        >
+                          <td className="px-2 py-4 sm:px-3 md:px-6 md:py-5 font-display font-bold text-ink">
+                            {r.year}
+                          </td>
+                          <td
+                            className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-medium ${r.smif_return >= 0 ? "text-gain" : "text-loss"}`}
+                          >
+                            <span className="inline-flex items-center justify-end gap-1">
+                              {r.smif_return >= 0 ? (
+                                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              {fmtPct(r.smif_return)}
+                            </span>
+                          </td>
+                          <td className="px-2 py-4 sm:px-3 md:px-6 md:py-5 font-mono text-right text-muted-foreground">
+                            {fmtPct(r.bench_return)}
+                          </td>
+                          <td
+                            className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-semibold ${spread >= 0 ? "text-gain" : "text-loss"}`}
+                          >
+                            {fmtPct(spread)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Reveal>
+          </>
+        )}
 
         <div className="border-t border-border pt-6 pb-8 mt-4 space-y-2 text-xs text-muted-foreground max-w-3xl">
           <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
@@ -1032,13 +1011,9 @@ function Performance() {
             with the most complete custodian data. Growth and drawdown are re-based to the start of
             whichever window is selected, so a five-year drawdown is the deepest fall within those
             five years rather than an all-time figure. The full record since October 2013 remains
-            available from the window control, and the annual table below is always the complete
-            series.
+            available from the window control.
           </p>
-          <p>
-            Past performance is not indicative of future results.
-            {monthlyData || allAudited ? "" : " Figures shown are illustrative placeholders."}
-          </p>
+          <p>Past performance is not indicative of future results.</p>
         </div>
       </section>
     </>
