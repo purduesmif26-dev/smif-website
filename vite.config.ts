@@ -33,11 +33,11 @@ import { CONTENT_ROUTES } from "./src/lib/content-routes";
 const SUPABASE_ORIGIN = "https://mxjrtmratusuxhpxtwmg.supabase.co";
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com",
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com https://va.vercel-scripts.com",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   `img-src 'self' data: blob: ${SUPABASE_ORIGIN}`,
-  `connect-src 'self' https://cloudflareinsights.com ${SUPABASE_ORIGIN}`,
+  `connect-src 'self' https://cloudflareinsights.com https://vitals.vercel-insights.com ${SUPABASE_ORIGIN}`,
   "frame-src https://challenges.cloudflare.com",
   "manifest-src 'self'",
   "object-src 'none'",

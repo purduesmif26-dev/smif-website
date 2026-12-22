@@ -46,9 +46,7 @@ export const getPublications = createServerFn({ method: "GET" }).handler(
 );
 
 export type PublicationLookup =
-  | { status: "found"; pub: PublicationRow }
-  | { status: "missing" }
-  | { status: "unavailable" };
+  { status: "found"; pub: PublicationRow } | { status: "missing" } | { status: "unavailable" };
 
 /**
  * One publication by its /research/<slug> path. Matched on the id prefix the

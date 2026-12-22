@@ -11,6 +11,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { AnimatePresence, LazyMotion, m, useReducedMotion } from "framer-motion";
+import { Analytics } from "@vercel/analytics/react";
 
 const loadMotionFeatures = () => import("@/lib/motion-features").then((mod) => mod.default);
 import appCss from "../styles.css?url";
@@ -316,6 +317,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
       <body>
         {children}
         <Scripts />
+        <Analytics />
       </body>
     </html>
   );
