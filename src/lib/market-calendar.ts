@@ -70,6 +70,15 @@ export function lastCompletedSession(now: Date = new Date()): string {
   return day;
 }
 
+/** The `count` most recent completed sessions, newest first. */
+export function recentSessions(count: number, now: Date = new Date()): string[] {
+  const out: string[] = [];
+  for (let day = lastCompletedSession(now); out.length < count; day = addDays(day, -1)) {
+    if (isTradingDay(day)) out.push(day);
+  }
+  return out;
+}
+
 /** How many completed sessions have happened after `sessionDate`. 0 means current. */
 export function sessionsBehind(sessionDate: string, now: Date = new Date()): number {
   const last = lastCompletedSession(now);
