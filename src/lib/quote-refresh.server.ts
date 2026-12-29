@@ -8,7 +8,7 @@
 // releases a close some time after the session ends; days it has not released
 // return 403 and are skipped, which is why the newest session it can give us is
 // recorded alongside the prices (QUOTE_SESSION_KEY).
-import { sessionsBehind } from "@/lib/market-calendar";
+import { recentSessions, sessionsBehind } from "@/lib/market-calendar";
 
 type PolygonBar = { T: string; c: number; o: number };
 type PolygonGroupedResponse = { results?: PolygonBar[]; status?: string };
@@ -35,7 +35,8 @@ export const MIN_ATTEMPT_GAP_MS = 5 * 60 * 1000;
 /** While the cache is behind the latest completed session, retry at most this often. */
 const CATCH_UP_RETRY_MS = 30 * 60 * 1000;
 
-const toYmd = (d: Date) => d.toISOString().slice(0, 10);
+/** Most grouped-daily calls one refresh may make: Polygon's free tier allows 5 a minute. */
+const MAX_SESSION_LOOKUPS = 5;
 
 type GroupedResult = {
   latest: Map<string, PolygonBar> | null;
@@ -46,11 +47,12 @@ type GroupedResult = {
   unauthorized: boolean;
 };
 
-// Walk back up to 10 days to find the two most recent sessions the plan will
-// release (skipping weekends, holidays, and not-yet-released days).
+// Walk back through recent trading sessions to find the two newest the plan will
+// release. Only sessions are requested: a call for a weekend or holiday returns
+// nothing but still counts against the rate limit, and walking calendar days
+// took six calls after a holiday weekend, so every refresh that day got a 429.
 async function fetchTwoDaysGroupedBars(apiKey: string): Promise<GroupedResult> {
   const found: Array<{ date: string; bars: Map<string, PolygonBar> }> = [];
-  const today = new Date();
   const result = (flags: Partial<GroupedResult> = {}): GroupedResult => ({
     latest: found[0]?.bars ?? null,
     prior: found[1]?.bars ?? null,
@@ -59,10 +61,8 @@ async function fetchTwoDaysGroupedBars(apiKey: string): Promise<GroupedResult> {
     unauthorized: false,
     ...flags,
   });
-  for (let back = 0; back <= 10 && found.length < 2; back++) {
-    const d = new Date(today);
-    d.setUTCDate(d.getUTCDate() - back);
-    const date = toYmd(d);
+  for (const date of recentSessions(MAX_SESSION_LOOKUPS)) {
+    if (found.length === 2) break;
     const url = `https://api.polygon.io/v2/aggs/grouped/locale/us/market/stocks/${date}?adjusted=true&apiKey=${apiKey}`;
     try {
       const res = await fetch(url);
@@ -78,7 +78,7 @@ async function fetchTwoDaysGroupedBars(apiKey: string): Promise<GroupedResult> {
         found.push({ date, bars });
       }
     } catch {
-      // try the previous day
+      // try the previous session
     }
   }
   return result();
