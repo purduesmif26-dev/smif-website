@@ -4,6 +4,7 @@ import skyline1024 from "@/assets/nyc-skyline-1024.webp";
 import skylineImg from "@/assets/nyc-skyline.webp";
 import teamPhoto480 from "@/assets/team-photo-480.webp";
 import teamPhoto800 from "@/assets/team-photo-800.webp";
+import teamPhoto1040 from "@/assets/team-photo-1040.webp";
 import teamPhoto from "@/assets/team-photo.webp";
 import campusImg from "@/assets/hero-campus.webp";
 import { PLACEMENT_FIRMS } from "@/data/fund-facts";
@@ -185,20 +186,25 @@ function Index() {
             because the Mission section directly below is also bg-ink, and a
             flat hero fuses the two into one undifferentiated dark slab. */}
         <div aria-hidden="true" className="absolute inset-0">
-          {/* Texture under an 85% Black overlay, so it is served small and at low
-              priority: it was the largest paint on a phone (LCP 3.1s) while
-              carrying no information. The headline is now what paints first. */}
-          <img
-            src={skyline1024}
-            srcSet={`${skyline640} 640w, ${skyline1024} 1024w, ${skylineImg} 1600w`}
-            sizes="100vw"
-            alt=""
-            width={1600}
-            height={1216}
-            fetchPriority="low"
-            decoding="async"
-            className="h-full w-full object-cover opacity-15"
-          />
+          {/* Texture at 15% opacity, but still the largest paint on a phone, so
+              its arrival time is the page's LCP. Two things keep that early:
+              the <source> pins phones to the 640 px file (srcSet alone multiplies
+              100vw by a 2.6x to 3x screen and picks the 1600 px one, LCP 4s), and
+              high priority puts its 20 KB ahead of the mostly off-screen photo. */}
+          <picture>
+            <source media="(max-width: 767px)" srcSet={skyline640} width={640} height={486} />
+            <img
+              src={skyline1024}
+              srcSet={`${skyline1024} 1024w, ${skylineImg} 1600w`}
+              sizes="100vw"
+              alt=""
+              width={1600}
+              height={1216}
+              fetchPriority="high"
+              decoding="async"
+              className="h-full w-full object-cover opacity-15"
+            />
+          </picture>
           <div className="absolute inset-0 bg-gradient-to-b from-ink/70 via-ink/55 to-ink" />
         </div>
         <div className="relative flex-1 container-prose flex flex-col justify-center py-24 lg:py-28 text-background">
@@ -259,8 +265,8 @@ function Index() {
               <div className="animate-fade-up delay-300 mx-auto max-w-[560px] lg:mx-0 lg:-ml-20 lg:w-[calc(100%+5rem)] xl:-ml-32 xl:w-[calc(100%+8rem)] lg:max-w-none pointer-events-none drop-shadow-[0_24px_40px_rgba(0,0,0,0.45)]">
                 <img
                   src={teamPhoto800}
-                  srcSet={`${teamPhoto480} 480w, ${teamPhoto800} 800w, ${teamPhoto} 1200w`}
-                  sizes="(min-width: 1024px) 584px, 100vw"
+                  srcSet={`${teamPhoto480} 480w, ${teamPhoto800} 800w, ${teamPhoto1040} 1040w, ${teamPhoto} 1200w`}
+                  sizes="(min-width: 1024px) 584px, (min-width: 640px) 560px, calc(100vw - 3rem)"
                   alt="Members of the Purdue Student Managed Investment Fund on the staircase at the Daniels School of Business."
                   width={1200}
                   height={1233}

@@ -17,6 +17,8 @@ JOBS = [
     ("nyc-skyline.webp", 1024, 50),
     ("team-photo.webp", 480, 72),
     ("team-photo.webp", 800, 72),
+    # A phone draws the photo about 365 px wide at up to 3x, so it needs ~1040.
+    ("team-photo.webp", 1040, 72),
 ]
 
 for name, width, quality in JOBS:

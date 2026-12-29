@@ -17,9 +17,72 @@
 @import "@fontsource/ibm-plex-mono/latin-600.css";
 @import "@fontsource/ibm-plex-mono/latin-700.css";
 
+/* Fallbacks shown until the brand fonts arrive, scaled to the same width so the
+   swap does not re-wrap the text and push the page around (home-page CLS was
+   0.165). size-adjust is the measured width of the site's own copy in the brand
+   font divided by its width in the local one. Times New Roman and Arial cover
+   Windows, macOS and iOS; Noto Serif and Roboto cover Android; Liberation has
+   the same widths as Times and Arial and covers Linux. */
+@font-face {
+  font-family: "Cormorant Fallback";
+  font-weight: 600 700;
+  src:
+    local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Liberation Serif Bold");
+  size-adjust: 91.7%;
+  ascent-override: 100.8%;
+  descent-override: 31.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Cormorant Fallback Android";
+  font-weight: 600 700;
+  src: local("Noto Serif Bold"), local("NotoSerif-Bold");
+  size-adjust: 78%;
+  ascent-override: 118.5%;
+  descent-override: 36.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Fallback";
+  font-weight: 400 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 100.6%;
+  ascent-override: 101.9%;
+  descent-override: 27.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Fallback";
+  font-weight: 600 700;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 98.2%;
+  ascent-override: 104.4%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Fallback Android";
+  font-weight: 400 500;
+  src: local("Roboto"), local("Roboto-Regular");
+  size-adjust: 101.5%;
+  ascent-override: 101%;
+  descent-override: 27.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Fallback Android";
+  font-weight: 600 700;
+  src: local("Roboto Bold"), local("Roboto-Bold");
+  size-adjust: 103.8%;
+  ascent-override: 98.7%;
+  descent-override: 26.5%;
+  line-gap-override: 0%;
+}
+
 @theme inline {
-  --font-display: "Cormorant Garamond", "Georgia", serif;
-  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --font-display:
+    "Cormorant Garamond", "Cormorant Fallback", "Cormorant Fallback Android", "Georgia", serif;
+  --font-body: "IBM Plex Sans", "Plex Fallback", "Plex Fallback Android", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "Menlo", monospace;
   --radius-sm: 0px;
   --radius-md: 0px;
